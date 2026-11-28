@@ -197,6 +197,14 @@ public final class Lang {
         return sb.toString().replace('&', '§');
     }
 
+    /** Uebersetzt eine Liste (z.B. Lore) in die angegebene Sprache. */
+    public static List<String> tr(String lang, List<String> lines) {
+        if (SOURCE.equals(lang)) return lines;
+        List<String> out = new ArrayList<>(lines.size());
+        for (String line : lines) out.add(tr(lang, line));
+        return out;
+    }
+
     public static List<String> tr(CommandSender s, List<String> lines) {
         String l = code(s);
         if (SOURCE.equals(l)) return lines;
