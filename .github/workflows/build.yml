@@ -1,0 +1,73 @@
+name: Build Power
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Sortiert lose Dateien automatisch in die Maven-Ordnerstruktur.
+      # Liegt schon ein src-Ordner im Repo, wird nichts veraendert.
+      - name: Ordnerstruktur herstellen
+        run: |
+          set -e
+          [ -f pom.xml ] || { echo "FEHLER: pom.xml fehlt im Hauptordner des Repos"; exit 1; }
+          if [ ! -d src/main/java ]; then
+            mkdir -p src/main/resources/lang
+            for f in *.java; do
+              [ -f "$f" ] || continue
+              pkg=$(grep -m1 -E '^package ' "$f" | sed -E 's/^package ([^;]+);.*/\1/' | tr -d '\r')
+              [ -n "$pkg" ] || { echo "FEHLER: kein package in $f"; exit 1; }
+              dir="src/main/java/$(echo "$pkg" | tr . /)"
+              mkdir -p "$dir"
+              mv "$f" "$dir/"
+            done
+            for f in plugin.yml config.yml messages.yml blitzshop.yml clans.yml; do
+              [ -f "$f" ] && mv "$f" src/main/resources/ || true
+            done
+            for f in de.yml en.yml; do
+              [ -f "$f" ] && mv "$f" src/main/resources/lang/ || true
+            done
+          fi
+          echo "Struktur:"; find src -type f | sort | head -100
+          echo "Java-Dateien: $(find src -name '*.java' | wc -l)"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Plugin bauen
+        run: mvn -B -ntp clean package
+
+      - name: JAR pruefen
+        run: |
+          set -e
+          unzip -l target/Power.jar > jar.txt
+          for f in plugin.yml config.yml blitzshop.yml lang/en.yml de/power/Power.class; do
+            grep -q "$f" jar.txt || { echo "FEHLER: $f fehlt im JAR"; exit 1; }
+          done
+          echo "JAR ist in Ordnung"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Power-jar
+          path: target/Power.jar
+
+      - name: Release erstellen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "build-${{ github.run_number }}" target/Power.jar \
+            --target "${{ github.sha }}" \
+            --title "Power Build ${{ github.run_number }}" \
+            --notes "Automatischer Build aus Commit ${{ github.sha }}"
