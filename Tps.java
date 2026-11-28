@@ -11,11 +11,15 @@ public final class Tps {
 
     private Tps() { }
 
+    /** TPS per Reflection: Paper hat Server#getTPS(), Spigot hat Server.Spigot#getTPS() (nicht in der API). */
     private static double[] tps() {
-        try {
-            double[] t = Bukkit.spigot().getTPS();
-            if (t != null && t.length >= 3) return t;
-        } catch (Throwable ignored) { }
+        Object[] targets = {Bukkit.getServer(), Bukkit.spigot()};
+        for (Object o : targets) {
+            try {
+                Object r = o.getClass().getMethod("getTPS").invoke(o);
+                if (r instanceof double[] t && t.length >= 3) return t;
+            } catch (Throwable ignored) { }
+        }
         return new double[]{20.0, 20.0, 20.0};
     }
 
