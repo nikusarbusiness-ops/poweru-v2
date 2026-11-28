@@ -40,7 +40,7 @@ jobs:
           echo "Struktur:"; find src -type f | sort | head -100
           echo "Java-Dateien: $(find src -name '*.java' | wc -l)"
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
